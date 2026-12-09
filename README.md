@@ -79,11 +79,11 @@ PSF exports also include `optical_diagnostics.json`, distinguishing integrated p
 | Excitation phases | -2pi/3, 0, 2pi/3 |
 | Detector phases | 0, pi, pi/2, 3pi/2 |
 
-The vector model describes a rapidly and freely rotating isotropic emitter, incoherently summing source-dipole intensities after coherent interference for each dipole. Both camera polarizations are summed. Pixel areas use 3 x 3 quadrature. It does not describe a single fixed dipole. The radial calibration table (built on first use) accelerates the vector Debye evaluation; `vector_psf.py` retains the full angular reference implementation.
+The radial calibration table (built on first use) accelerates the vector Debye evaluation; `vector_psf.py` retains the full angular reference implementation.
 
 ## Export
 
-Click **Export This Result** on either page after calculation. Choose a parent folder; a new timestamped subfolder contains PNG, SVG and PDF figures, the settings and numerical NPZ data. Precision results also include CSV files. Exported settings describe the completed result even if you subsequently change the input fields. Figures carry no author watermark, and the application window shows no author names; author attribution is in the source code and this README.
+Click **Export This Result** on either page after calculation. Choose a parent folder; a new timestamped subfolder contains PNG, SVG and PDF figures, the settings and numerical NPZ data. Precision results also include CSV files. Exported settings describe the completed result even if you subsequently change the input fields. 
 
 ## Files
 
