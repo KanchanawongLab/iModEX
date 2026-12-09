@@ -1,7 +1,5 @@
 # iModEx Simulation UI
 
-Authors: **LI HANGFENG, WANG WEI**
-
 This Python application calculates iModEx-only three-dimensional localization curves and displays vectorial PSF images with the channel sums used for lateral and axial processing. It builds on the existing iModEx simulation code and retains the original MATLAB source and calibration metadata for provenance. MATLAB is not needed to run the UI. 
 
 ## Windows quick start
