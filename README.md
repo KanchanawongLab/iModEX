@@ -38,14 +38,6 @@ All fitted events are retained, including axial fringe errors. The estimator rec
 
 The curves are based on the original forward-model code, with explicit per-position detected-photon normalization and joint nuisance treatment. The UI contains no curves for other microscopy methods.
 
-### Low and exactly zero background
-
-The CRLB solver equilibrates the noise-weighted derivative rows before SVD rank assessment. This fixes an earlier numerical failure that could report infinite axial uncertainty at B = 0 because the background derivative dominated the unbalanced Fisher matrix.
-
-At small positive background, narrow peaks near destructive-interference positions can remain. A dark channel has little signal there, making even a small background significant. Use a finer axial scan step (for example 0.5 or 1 nm over a short range) to resolve these peaks. Changing the derivative step from 0.2 to 0.01 nm leaves the checked B = 0.1 curves effectively unchanged.
-
-Exactly B = 0 with a perfectly dark channel is a nonregular boundary case: the usual score expression has a 0/0 contribution, and its value at the exact null need not equal its limit at neighboring positions. In the scalar model at z = 0 one detector port is dark over the whole ROI, which produced an isolated sigma_z of 2.02 nm while all neighbours were 1.43 nm. The scalar and vector models now report the regular zero-background limit: the Fisher matrix averaged over the eight points (+/-0.02, +/-0.02, +/-0.02) nm around the requested position. Away from nulls this equals the pointwise value to second order in the offset. B = 0 also puts the nonnegative fitted background at its parameter boundary. Use small positive, physically justified background for a regular model, and distinguish pointwise values from a specified ideal zero-background limiting convention.
-
 ## Vector PSF and Channel Sums
 
 Set emitter z, detected signal photons, total background, random seed and the Poisson switch; then click **Generate Vector PSF**. This page always uses the vector model, independently of the precision-page model selection. It displays all 22 requested images in one plot:
@@ -93,10 +85,6 @@ The vector model describes a rapidly and freely rotating isotropic emitter, inco
 
 Click **Export This Result** on either page after calculation. Choose a parent folder; a new timestamped subfolder contains PNG, SVG and PDF figures, the settings and numerical NPZ data. Precision results also include CSV files. Exported settings describe the completed result even if you subsequently change the input fields. Figures carry no author watermark, and the application window shows no author names; author attribution is in the source code and this README.
 
-## Reproducing Fig. 2
-
-Run `python make_fig2.py` in this folder. It writes `fig2.eps`, `fig2.png`, `fig2_data.csv` and `fig2_ratios.csv` to `figure2/`. Panels (a), (c) and (d) are computed by this package. Conditions, identical for all methods: scalar pupil (NA 1.33, propagation index 1.52, 640/670 nm), 21 x 21 pixels of 71.11 nm, emitter at x = y = 0, excitation and detection phases referenced to the focal plane, N_ph = 1000 and B = 50 photons per pixel summed over all channel images, N and B estimated together with the position. Panel (b), 3D astigmatism, is not computed by this package: it plots the values of the original Fig. 2(b), read from the original artwork and stored in `figure2/fig2b_astigmatism_original.csv`. The run takes about half a minute.
-
 ## Files
 
 | File or folder | Purpose |
@@ -115,4 +103,3 @@ Run `python make_fig2.py` in this folder. It writes `fig2.eps`, `fig2.png`, `fig
 | `figure2/` | `fig2b_astigmatism_original.csv` holds the original Fig. 2(b) values; `make_fig2.py` writes its outputs here |
 | `requirements.txt` | Python dependencies |
 
-Keep the full folder intact. No external E: drive, MATLAB installation, manuscript PDF or network data source is required after Python dependencies are installed. The calibration tables are rebuilt automatically on first run.
