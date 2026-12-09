@@ -27,7 +27,7 @@ Set detected signal photons, total background, axial minimum, maximum and step. 
 
 The default **scalar** option uses the original MATLAB-derived Cartesian pupil (propagation-kernel index 1.52, NA 1.33) with per-position N normalization and N/B as nuisance parameters. **vector** is the vector Debye model also used on the PSF page, with user-set n and NA. For a freely rotating emitter the pz dipole interferes with opposite sign, which lowers fringe visibility, so vector sigma_z is larger than the scalar value (at B = 0 and n = 1.52, NA = 1.33: about 2.0-2.7 nm versus 1.43 nm). These are distinct optical models and their predictions need not coincide. The emitter is fixed at x = 17 nm, y = 23 nm; precision varies by a few percent with the emitter position relative to the excitation fringes.
 
-The theoretical curve is the Poisson Cramer-Rao lower-bound standard deviation, computed from all 12 mean images, with finite-difference position derivatives and signal/background nuisance parameters. A bound is deterministic: drawing a Poisson sample does not change its definition. Consequently, **Add Poisson noise** does not modify the theoretical CRLB curve.
+The theoretical curve is the Poisson Cramer-Rao lower-bound standard deviation, computed from all 12 mean images, with finite-difference position derivatives and signal/background nuisance parameters. 
 
 To make the noise switch affect the calculated result, enable **Also simulate and fit images (slower)**:
 
