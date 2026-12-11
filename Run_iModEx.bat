@@ -11,7 +11,7 @@ if not exist ".venv\Scripts\python.exe" (
     )
     if errorlevel 1 goto failed
 )
-".venv\Scripts\python.exe" -c "import tkinter, numpy, scipy, matplotlib, numba, threadpoolctl" >nul 2>&1
+".venv\Scripts\python.exe" -c "import tkinter, numpy, scipy, matplotlib, threadpoolctl" >nul 2>&1
 if errorlevel 1 (
     echo Installing dependencies. Internet access is required for first-time setup.
     ".venv\Scripts\python.exe" -m pip install -r requirements.txt

@@ -17,7 +17,7 @@ Conditions (identical for all methods):
 
 Panel (a): xy = mean of sigma_x and sigma_y, B = 50.
 Panel (b): 3D astigmatism is not computed by this package. The curves are the
-  values of the original Fig. 2(b), read from the original vector artwork and
+  values of the original Fig. 2(b), read from the original figure artwork and
   stored in figure2/fig2b_astigmatism_original.csv; they are plotted unchanged.
 Panels (c,d): sigma_4Pi / sigma, averaged over z = -300...300 nm.
 
@@ -42,7 +42,7 @@ COL = dict(blue='#4870B8', teal='#40B0B0', magenta='#B04898')
 
 def make_models():
     src = SourcePSF(phase_origin=0.)
-    eng = Engine(Settings(model='scalar', x=0., y=0., photons=N, background=B_MAIN))
+    eng = Engine(Settings(x=0., y=0., photons=N, background=B_MAIN))
     return {
         '4Pi': lambda t: src.signal('4Pi', t, N=N),
         'iModEx': lambda t: eng.signal(t, N),

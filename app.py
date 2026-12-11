@@ -32,7 +32,7 @@ class App:
         self.book = ttk.Notebook(root)
         self.book.pack(fill='both', expand=True, padx=10)
         self.figures = {}; self.canvases = {}
-        for key, title in [('precision', '3D Localization Precision'), ('psf', 'Vector PSF and Channel Sums')]:
+        for key, title in [('precision', '3D Localization Precision'), ('psf', 'PSF and Channel Sums')]:
             page = ttk.Frame(self.book)
             self.book.add(page, text=title)
             panel = ttk.Frame(page, padding=12, width=300)
@@ -46,13 +46,10 @@ class App:
             variables = {}; self.fields[key] = variables
             if key == 'precision':
                 ttk.Label(panel, text='Precision settings', font=('Segoe UI', 12, 'bold')).pack(anchor='w')
-                variables['model'] = tk.StringVar(value='scalar')
-                ttk.Label(panel, text='Forward model').pack(anchor='w', pady=(10, 0))
-                ttk.Combobox(panel, textvariable=variables['model'], values=['scalar', 'vector'], state='readonly', width=28).pack(fill='x')
-                entries = [('photons', 'Detected signal photons / molecule', 1000), ('background', 'Total background / registered pixel', 50), ('z_min', 'Minimum z (nm)', -300), ('z_max', 'Maximum z (nm)', 300), ('z_step', 'Axial step (nm)', 20), ('pixel_nm', 'Pixel size in sample space (nm)', 71.11), ('index', 'Vector only: medium index n', 1.52), ('na', 'Vector only: NA (< n)', 1.33), ('trials', 'Monte Carlo trials / depth', 30), ('seed', 'Random seed', 20261207)]
+                entries = [('photons', 'Detected signal photons / molecule', 1000), ('background', 'Total background / registered pixel', 50), ('z_min', 'Minimum z (nm)', -300), ('z_max', 'Maximum z (nm)', 300), ('z_step', 'Axial step (nm)', 20), ('pixel_nm', 'Pixel size in sample space (nm)', 71.11), ('trials', 'Monte Carlo trials / depth', 30), ('seed', 'Random seed', 20261207)]
             else:
-                ttk.Label(panel, text='Vector PSF settings', font=('Segoe UI', 12, 'bold')).pack(anchor='w')
-                entries = [('z', 'Emitter z (nm)', 0), ('photons', 'Detected signal photons / molecule', 1000), ('background', 'Total background / registered pixel', 50), ('pixel_nm', 'Pixel size in sample space (nm)', 71.11), ('index', 'Medium index n', 1.52), ('na', 'NA (< n)', 1.33), ('seed', 'Random seed', 20261207)]
+                ttk.Label(panel, text='PSF settings', font=('Segoe UI', 12, 'bold')).pack(anchor='w')
+                entries = [('z', 'Emitter z (nm)', 0), ('photons', 'Detected signal photons / molecule', 1000), ('background', 'Total background / registered pixel', 50), ('pixel_nm', 'Pixel size in sample space (nm)', 71.11), ('seed', 'Random seed', 20261207)]
             for name, label, default in entries:
                 ttk.Label(panel, text=label).pack(anchor='w', pady=(8, 0))
                 variables[name] = tk.StringVar(value=str(default))
@@ -64,10 +61,10 @@ class App:
                 ttk.Checkbutton(panel, text='Also simulate and fit images (slower)', variable=variables['simulate']).pack(anchor='w')
                 self.button(panel, 'Calculate Localization Precision', self.precision)
                 self.button(panel, 'Precision vs Background', self.background)
-                tip = ('Theoretical Poisson CRLB is always shown.\nEnable simulation for RMSE / sample SD.\n\nscalar: MATLAB-derived scalar pupil\n(kernel n = 1.52, NA 1.33), N/B as nuisance.\nvector: vector Debye, isotropic emitter;\nNA must be below n.\n\nB = 0 reports the regular zero-background\nlimit at exact interference nulls.')
+                tip = ('Theoretical Poisson CRLB is always shown.\nEnable simulation for RMSE / sample SD.\n\nScalar model: MATLAB-derived scalar pupil\n(kernel n = 1.52, NA 1.33), N/B as nuisance.\n\nB = 0 reports the regular zero-background\nlimit at exact interference nulls.')
             else:
-                self.button(panel, 'Generate Vector PSF', self.psf)
-                tip = ('12 raw images, plus X1-X3, Y1-Y3 and\n4 Z-phase sums, from the SAME data.\nNoisy images are summed after sampling.\n\nFixed x = 17 nm; y = 23 nm.\nDefault n = 1.52, NA = 1.33;\nwater: n = 1.33, NA <= 1.27.\nExcitation / emission: 640 / 670 nm.\nROI: 21 x 21; pixel size is a setting\n(default 71.11 nm).\nFast freely rotating isotropic emitter.')
+                self.button(panel, 'Generate PSF', self.psf)
+                tip = ('12 raw images, plus X1-X3, Y1-Y3 and\n4 Z-phase sums, from the SAME data.\nNoisy images are summed after sampling.\n\nFixed x = 17 nm; y = 23 nm.\nScalar pupil: kernel n = 1.52, NA = 1.33.\nExcitation / emission: 640 / 670 nm.\nROI: 21 x 21; pixel size is a setting\n(default 71.11 nm).')
             self.button(panel, 'Export This Result', lambda k=key: self.export(k))
             self.button(panel, 'Optical Model Assumptions', self.model_info)
             ttk.Label(panel, text=tip, wraplength=290, foreground='#475569').pack(anchor='w', pady=12)
@@ -83,25 +80,18 @@ class App:
 
     def model_info(self):
         messagebox.showinfo('Optical assumptions',
-            'scalar: MATLAB-derived scalar pupil, propagation-kernel index 1.52, '
+            'Scalar model: MATLAB-derived scalar pupil, propagation-kernel index 1.52, '
             'NA 1.33, perfect scalar interference, point sampling, per-position N '
             'normalization, N and B as nuisance parameters.\n\n'
-            'vector: opposed aplanatic objectives, fast isotropic rotation, both '
-            'camera polarizations summed, relative Jones matrix assumed identity, '
-            'opposed pz pupil signs retained. NA must be below the medium index '
-            '(NA = n means a 90 degree half-angle). The pz component lowers fringe '
-            'visibility, so vector sigma_z exceeds the scalar value.\n\n'
             'Emitter at x = 17 nm, y = 23 nm. Precision varies by a few percent '
             'with the emitter position relative to the excitation fringes.\n\n'
-            'B = 0 with an exactly dark channel is a nonregular point; both models '
-            'report the regular zero-background limit (Fisher matrix averaged over '
+            'B = 0 with an exactly dark channel is a nonregular point; the model '
+            'reports the regular zero-background limit (Fisher matrix averaged over '
             '+/-0.02 nm).')
 
     def settings(self, key):
         v = self.fields[key]
-        kwargs = {k: x.get() if k in ('model', 'poisson') else int(x.get()) if k in ('trials', 'seed') else float(x.get()) for k, x in v.items() if k != 'simulate'}
-        if key == 'psf': kwargs['model'] = 'vector'
-        if kwargs.get('model') == 'scalar': kwargs.update(na=1.33, index=1.52)  # scalar pupil is fixed; n/NA fields apply to vector only
+        kwargs = {k: x.get() if k == 'poisson' else int(x.get()) if k in ('trials', 'seed') else float(x.get()) for k, x in v.items() if k != 'simulate'}
         s = Settings(**kwargs)
         if not all(np.isfinite(x) for x in asdict(s).values() if isinstance(x, (int, float))):
             raise ValueError('All numeric parameters must be finite.')
@@ -115,7 +105,7 @@ class App:
         except Exception as ex: messagebox.showerror('Invalid parameters', str(ex)); return
         self.busy = True; self.cancel.clear(); self.progress['value'] = 0
         for b in self.buttons: b.state(['disabled'])
-        self.status.set('Calculating. First vector use may compile the interpolation kernel; the UI remains responsive.')
+        self.status.set('Calculating. First use may build the calibration table; the UI remains responsive.')
         def worker():
             from threadpoolctl import threadpool_limits
             try:
@@ -179,7 +169,7 @@ class App:
                 if s.poisson: ax.plot(empirical['z_nm'], empirical['sd_nm'][:, j], '--', label='Sample SD (all events)')
             ax.set(xlabel='z (nm)', ylabel='Localization uncertainty / error (nm)', title='xyz'[j])
             ax.grid(alpha=.2); ax.legend(fontsize=8)
-        fig.suptitle(f'iModEx | {s.model} model | N = {s.photons:g} | total B = {s.background:g}')
+        fig.suptitle(f'iModEx | scalar model | N = {s.photons:g} | total B = {s.background:g}')
         fig.tight_layout(rect=(0, 0, 1, .94)); self.canvases['precision'].draw_idle()
 
     def draw_background(self, s, r):
@@ -190,7 +180,7 @@ class App:
             ax.plot(B, mean[:, j], style, marker='o', ms=3, label='iModEx ' + name)
         ax.set(xlabel='Total background / registered pixel', ylabel='CRLB averaged over z (nm)')
         ax.grid(alpha=.2); ax.legend(fontsize=9)
-        fig.suptitle(f'iModEx precision vs background | {s.model} model | N = {s.photons:g} | z = {s.z_min:g}...{s.z_max:g} nm, step {s.z_step:g}')
+        fig.suptitle(f'iModEx precision vs background | scalar model | N = {s.photons:g} | z = {s.z_min:g}...{s.z_max:g} nm, step {s.z_step:g}')
         fig.tight_layout(rect=(0, 0, 1, .94)); self.canvases['precision'].draw_idle()
 
     def draw_psf(self, s, r):
@@ -209,7 +199,7 @@ class App:
             bar = fig.add_subplot(grid[row, 6]); fig.colorbar(p, cax=bar); bar.tick_params(labelsize=7)
         diagnostics=r.get('optical_diagnostics',{})
         contrast=diagnostics.get('integrated_phase_scan_visibility',float('nan'))
-        fig.suptitle(f'iModEx vector PSF | z = {s.z:g} nm | N = {s.photons:g} | total B = {s.background:g}\nPoisson noise: {s.poisson} | Counts per pixel; sums reuse the same observations\nIntegrated phase-scan visibility = {contrast:.3f}; relative Jones map assumed identity', fontsize=10)
+        fig.suptitle(f'iModEx scalar PSF | z = {s.z:g} nm | N = {s.photons:g} | total B = {s.background:g}\nPoisson noise: {s.poisson} | Counts per pixel; sums reuse the same observations\nIntegrated phase-scan visibility = {contrast:.3f}', fontsize=10)
         fig.subplots_adjust(left=.02, right=.94, bottom=.04, top=.86, wspace=.22, hspace=.48)
         self.canvases['psf'].draw_idle()
 

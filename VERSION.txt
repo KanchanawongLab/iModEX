@@ -1,2 +1,2 @@
-iModEx English UI - scalar and vector models, adjustable pixel size 2026-12-08
+iModEx English UI - scalar model only, adjustable pixel size 2026-12-11
 Authors: LI HANGFENG, WANG WEI

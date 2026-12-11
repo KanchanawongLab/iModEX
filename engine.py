@@ -1,9 +1,9 @@
 # Authors: LI HANGFENG, WANG WEI
-"""Self-contained iModEx scalar/vector forward simulation and measured-image MLE.
+"""Self-contained iModEx scalar forward simulation and measured-image MLE.
 
-Models
-  scalar : same pupil, per-position N normalization, N/B as nuisance.
-  vector : vector Debye model; medium index and NA are user settings.
+Model
+  scalar : original MATLAB-derived scalar pupil (propagation-kernel index 1.52,
+           NA 1.33), per-position N normalization, N/B as nuisance.
 
 Canonical order: X1(0,pi), X2(0,pi), X3(0,pi),
 Y1(pi/2,3pi/2), Y2(...), Y3(...).
@@ -17,8 +17,6 @@ import json
 import numpy as np
 from scipy.optimize import minimize,minimize_scalar
 from scipy.signal import find_peaks
-from scipy.special import ndtr
-from radial_vector import RadialVector
 from scalar_source import SourcePSF
 ROOT=Path(__file__).resolve().parent
 PORT=np.array([0,1,0,1,0,1,2,3,2,3,2,3])
@@ -28,12 +26,13 @@ XY_IDS=np.arange(12).reshape(6,2)
 Z_IDS=np.array([[0,2,4],[1,3,5],[6,8,10],[7,9,11]])
 
 PIXEL_DEFAULT=16e3/112.5/2   # 71.11 nm: 16 um camera pixel, 112.5x magnification, 2x2 binning
+NA=1.33                      # fixed scalar-pupil numerical aperture
+KERNEL_INDEX=1.52            # fixed scalar propagation-kernel index
 ROI=21
 ZERO_B_EPS=.02          # nm; half-width used for the B = 0 limiting Fisher matrix
 
 @dataclass
 class Settings:
-    model:str='vector'
     photons:float=1000.
     background:float=50.
     x:float=17.
@@ -49,22 +48,15 @@ class Settings:
     z_step:float=20.
     trials:int=300
     seed:int=20261206
-    na:float=1.33
-    index:float=1.52
     pixel_nm:float=PIXEL_DEFAULT   # camera pixel size in sample space (nm)
 
     def excitation_period(self):
         """Lateral excitation fringe period. The two excitation beams use the
-        objective's full NA, so the period follows the model's NA: the vector
-        NA setting, or 1.33 for the scalar model (whose pupil is fixed)."""
+        objective's full NA (fixed at 1.33 by the scalar pupil)."""
         if self.period is not None:return float(self.period)
-        return 640/(2*(self.na if self.model=='vector' else 1.33))
+        return 640/(2*NA)
 
     def validate(self):
-        if self.model not in ['vector','scalar']:raise ValueError('Unknown model')
-        if self.model=='vector' and not 0<self.na<self.index:
-            raise ValueError('Vector model needs 0 < NA < medium index. NA = n means a 90 degree collection half-angle, which no objective provides; '
-                             'use e.g. n = 1.52, NA = 1.33 (same aperture as the scalar model) or water n = 1.33, NA <= 1.27.')
         if self.photons<=0 or self.background<0:raise ValueError('Signal photons must be positive; background must be nonnegative.')
         if max(abs(self.x),abs(self.y))>75 or abs(self.z)>300:raise ValueError('Calibration supports x/y within +/-75 nm and z within +/-300 nm.')
         if not (-300<=self.z_min<=self.z_max<=300) or self.z_step<=0:raise ValueError('The scan must stay within [-300, 300] nm with a positive step.')
@@ -81,21 +73,13 @@ def merges(images):
 class Engine:
     def __init__(self,s):
         s.validate();self.s=s;self.period=s.excitation_period()
-        if s.model=='vector':
-            self.description=f'Vector Debye model; fast freely rotating dipoles; n={s.index:g}, NA={s.na:g} (half-angle {np.degrees(np.arcsin(s.na/s.index)):.1f} deg); excitation period {self.period:.2f} nm; pixel {s.pixel_nm:.2f} nm; two camera polarizations summed; 3x3 pixel integration.'
-            # radial table must cover the ROI corner plus the largest lateral offset (100 nm)
-            rmax=max(1300.,float(np.ceil((np.sqrt(2)*(ROI//2+.5)*s.pixel_nm+160)/100)*100))
-            c=dict(index=float(s.index),numerical_aperture=float(s.na),emission_wavelength_nm=670.,angular_nodes_u=128,angular_nodes_phi=128,max_harmonic=4,pixel_quadrature_nodes=3,roi_pixels=ROI,pixel_nm=float(s.pixel_nm),radial_max_nm=rmax)
-            self.renderer=RadialVector(c)
-        else:
-            self.description=f'Original MATLAB-derived scalar pupil; propagation index 1.52; NA 1.33; excitation period {self.period:.2f} nm; pixel {s.pixel_nm:.2f} nm; point sampling; per-position N normalization; N/B nuisance.'
-            default=abs(s.pixel_nm-PIXEL_DEFAULT)<1e-9
-            self.renderer=SourcePSF(phase_origin=s.phase_origin,optics=None if default else dict(pixel_nm=float(s.pixel_nm)))
+        self.description=f'Original MATLAB-derived scalar pupil; propagation index {KERNEL_INDEX}; NA {NA}; excitation period {self.period:.2f} nm; pixel {s.pixel_nm:.2f} nm; point sampling; per-position N normalization; N/B nuisance.'
+        default=abs(s.pixel_nm-PIXEL_DEFAULT)<1e-9
+        self.renderer=SourcePSF(phase_origin=s.phase_origin,optics=None if default else dict(pixel_nm=float(s.pixel_nm)))
 
     def ports(self,z,x,y):
         zz=np.atleast_1d(z).astype(float)
-        if self.s.model=='vector':p=self.renderer.ports(zz,float(x),float(y)).astype(float)
-        else:p=np.array([self.renderer.raw('4Pi',[x,y,float(v)]) for v in zz]).reshape(len(zz),4,-1)
+        p=np.array([self.renderer.raw('4Pi',[x,y,float(v)]) for v in zz]).reshape(len(zz),4,-1)
         # Loss of coherence: keep each complementary-pair incoherent envelope.
         v=self.s.visibility;incoh=(p[:,0]+p[:,1])/2
         return np.maximum(v*p+(1-v)*incoh[:,None,:],0)
@@ -118,14 +102,11 @@ class Engine:
         envelope=(p[0]+p[1])/2
         modulation=(p[0]-p[1])/2+1j*(p[3]-p[2])/2
         total=max(float(envelope.sum()),1e-30)
-        return dict(model=self.s.model,
+        return dict(model='scalar',
                     integrated_phase_scan_visibility=float(abs(modulation.sum())/total),
                     intensity_weighted_pixel_visibility=float(abs(modulation).sum()/total),
                     extra_coherence_multiplier=self.s.visibility,
-                    relative_Jones_matrix='identity (assumed, not instrument-calibrated)',
-                    vector_pupil_mapping='Q_lower = Q_upper @ diag(1,1,-1)',
-                    camera_field_convention='E_lower + exp(i*psi)*E_upper',
-                    scalar_propagation_index=1.52,vector_medium_index=self.s.index,NA=self.s.na if self.s.model=='vector' else 1.33)
+                    scalar_propagation_index=KERNEL_INDEX,NA=NA)
 
     def _rows(self,t,h):
         """Noise-whitened score rows (x,y,z,N,B) for the nuisance-parameter bound."""
@@ -178,13 +159,7 @@ class Localizer:
     def __init__(self,engine):
         self.engine=engine;self.s=engine.s;self.pix=float(engine.s.pixel_nm);self.axis=(np.arange(ROI)-ROI//2)*self.pix;self.X,self.Y=np.meshgrid(self.axis,self.axis)
     def gaussian(self,x,y,sig):
-        if self.s.model=='scalar':
-            G=np.exp(-((self.X-x)**2+(self.Y-y)**2)/(2*sig**2));D=np.array([G*(self.X-x)/sig**2,G*(self.Y-y)/sig**2,G*((self.X-x)**2+(self.Y-y)**2)/sig**2])
-        else:
-            def one(p):
-                lo=(self.axis-self.pix/2-p)/sig;hi=(self.axis+self.pix/2-p)/sig;a=np.exp(-lo*lo/2)/np.sqrt(2*np.pi);b=np.exp(-hi*hi/2)/np.sqrt(2*np.pi)
-                return ndtr(hi)-ndtr(lo),(a-b)/sig,lo*a-hi*b
-            gx,dx,sx=one(x);gy,dy,sy=one(y);G=np.outer(gy,gx);D=np.array([np.outer(gy,dx),np.outer(dy,gx),np.outer(sy,gx)+np.outer(gy,sx)])
+        G=np.exp(-((self.X-x)**2+(self.Y-y)**2)/(2*sig**2));D=np.array([G*(self.X-x)/sig**2,G*(self.Y-y)/sig**2,G*((self.X-x)**2+(self.Y-y)**2)/sig**2])
         total=G.sum();D=(D-G[None]*D.sum((1,2))[:,None,None]/total)/total;return G/total,D
 
     def coarse(self,image):
@@ -227,7 +202,7 @@ class Localizer:
 
     def fit(self,images):
         six,four=merges(images);coarse,ok1=self.coarse(six.sum(0));xy,ok2=self.fine(six,coarse);z,gap,candidates=self.axial(four,xy,coarse)
-        # The Gaussian/fringe xy fit is an initializer, not the physical vector
+        # The Gaussian/fringe xy fit is an initializer, not the physical
         # likelihood. Finish with matched 12-channel MLE so low-background
         # Gaussian shape mismatch is not mislabeled as localization noise.
         starts=[z]
@@ -281,4 +256,4 @@ def background_scan(s,backgrounds=BACKGROUNDS,progress=None,cancel=None):
         e=Engine(Settings(**{**asdict(s),'background':float(b)}))
         for k,z in enumerate(zs):imodex[a,k]=e.crlb([s.x,s.y,z])
         if progress is not None:progress((a+1)/len(B),f'B = {b:g} completed')
-    return dict(background=B,z_nm=zs,imodex_nm=imodex,model=s.model,settings_json=json.dumps(asdict(s)))
+    return dict(background=B,z_nm=zs,imodex_nm=imodex,model='scalar',settings_json=json.dumps(asdict(s)))
