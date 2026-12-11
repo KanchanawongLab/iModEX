@@ -99,3 +99,8 @@ Click **Export This Result** on either page after calculation. Choose a parent f
 | `make_fig2.py` | Regenerates manuscript Fig. 2 (EPS/PNG and CSV data) from the scalar forward model in this package |
 | `figure2/` | `fig2b_astigmatism_original.csv` holds the original Fig. 2(b) values; `make_fig2.py` writes its outputs here |
 | `requirements.txt` | Python dependencies |
+| `LICENSE` | MIT License |
+
+## License
+
+Copyright (c) 2026 KanchanawongLab. Released under the MIT License; see `LICENSE` for details.
